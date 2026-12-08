@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -248,28 +249,46 @@ func listImagePaths(imagesDir string) ([]string, error) {
 	return thumbnails, nil
 }
 
+// videoID matches the ID yt-dlp puts at the end of a file name: "Title [ID]",
+// or "Title-ID" (always YouTube's 11 characters) in older versions.
+var videoID = regexp.MustCompile(`( \[[\w-]{8,}\]|-[\w-]{11})$`)
+
+// episodeThumbnailPath finds the episode's image: the one with the same name,
+// or else one whose name differs only by a video ID on either side.
 func episodeThumbnailPath(imagePaths []string, filePath string) string {
-	// Try the exact episode name
-	episodeName := filepath.Base(filePath)
-	episodeName = episodeName[0 : len(episodeName)-len(filepath.Ext(episodeName))]
+	episodeName := stem(filepath.Base(filePath))
+	withoutID := ""
 
 	for _, thumbnailFileName := range imagePaths {
-		if strings.HasPrefix(thumbnailFileName, episodeName) {
+		if !isImage(thumbnailFileName) {
+			continue
+		}
+		thumbnailName := stem(thumbnailFileName)
+		if thumbnailName == episodeName {
 			return "/images/" + thumbnailFileName
 		}
-	}
-
-	// Try removing the video key
-	if idx := strings.LastIndex(episodeName, "-"); idx > 0 {
-		episodeName = episodeName[0:idx]
-		for _, thumbnailFileName := range imagePaths {
-			if strings.HasPrefix(thumbnailFileName, episodeName) {
-				return "/images/" + thumbnailFileName
-			}
+		if withoutID == "" && (thumbnailName == stripVideoID(episodeName) || stripVideoID(thumbnailName) == episodeName) {
+			withoutID = "/images/" + thumbnailFileName
 		}
 	}
 
-	return ""
+	return withoutID
+}
+
+func stem(fileName string) string {
+	return strings.TrimSuffix(fileName, filepath.Ext(fileName))
+}
+
+func stripVideoID(name string) string {
+	return videoID.ReplaceAllString(name, "")
+}
+
+func isImage(fileName string) bool {
+	switch strings.ToLower(filepath.Ext(fileName)) {
+	case ".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif":
+		return true
+	}
+	return false
 }
 
 func readMetadata(filePath string) (tag.Metadata, error) {
