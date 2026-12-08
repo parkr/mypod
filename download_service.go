@@ -20,6 +20,10 @@ type DownloadService struct {
 }
 
 func NewDownloadService(storageDir string, additionalYtdlArgs []string) DownloadService {
+	// yt-dlp runs in a temporary directory, where a relative path would be wrong.
+	if abs, err := filepath.Abs(storageDir); err == nil {
+		storageDir = abs
+	}
 	return DownloadService{
 		storageDir:         storageDir,
 		additionalYtdlArgs: additionalYtdlArgs,
