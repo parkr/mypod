@@ -79,8 +79,9 @@ func main() {
 		strings.Split(os.Getenv("MYPOD_ALLOWED_SENDERS"), ","), // Allowed senders (email addresses)
 		debug, // Whether in debug mode
 	)
-	mux.Handle("/emails", emailHandler)
-	mux.Handle("/email", emailHandler)
+	verifiedEmailHandler := verifyMailgunSignature(os.Getenv("MG_WEBHOOK_SIGNING_KEY"), emailHandler)
+	mux.Handle("/emails", verifiedEmailHandler)
+	mux.Handle("/email", verifiedEmailHandler)
 
 	feedHandler := mypod.NewFeedHandler(storage, grohl.CurrentContext)
 	mux.Handle("/feed.xml", feedHandler)
