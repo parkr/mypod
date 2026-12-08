@@ -74,3 +74,11 @@ func TestReadAdditionalYtdlArgs_NonStringCausesFailure(t *testing.T) {
 		t.Fatalf("expected %v, got %v", expected, actual)
 	}
 }
+
+func TestGetMailgunService_MissingCredentials(t *testing.T) {
+	t.Setenv("MG_FROM_EMAIL", "mypod@example.com")
+	t.Setenv("MG_API_KEY", "")
+	t.Setenv("MG_DOMAIN", "")
+	// The reply to the first URL is sent before the second is downloaded.
+	expectDownloads(t, getMailgunService(), "https://example.com/1", "https://example.com/2")
+}

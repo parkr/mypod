@@ -19,6 +19,9 @@ func getMailgunService() radar.MailgunService {
 	mg, err := mailgun.NewMailgunFromEnv()
 	if err != nil {
 		radar.Println("unable to fetch mailgun from env:", err)
+		// Not mg: a nil *MailgunImpl in the interface isn't == nil, so radar
+		// would try to send with it and crash.
+		return radar.NewMailgunService(nil, "")
 	}
 	return radar.NewMailgunService(mg, os.Getenv("MG_FROM_EMAIL"))
 }
