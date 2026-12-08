@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -71,37 +72,11 @@ func (h *FeedHandler) GetFeed() (*podcasts.Feed, error) {
 		return nil, err
 	}
 	for _, item := range items {
-		// Complete podcast episode URL
-		itemPath := item.Enclosure.URL
-		itemURL := &url.URL{
-			Scheme: baseURL.Scheme,
-			Opaque: baseURL.Opaque,
-			User:   baseURL.User,
-			Host:   baseURL.Host,
-			Path:   "/files/" + itemPath,
-		}
-		item.Enclosure.URL = itemURL.String()
-
-		// Complete podcast episode image URL
-		imagePath := item.Image.Href
-		imageURL := &url.URL{
-			Scheme: baseURL.Scheme,
-			Opaque: baseURL.Opaque,
-			User:   baseURL.User,
-			Host:   baseURL.Host,
-			Path:   imagePath,
-		}
-		item.Image.Href = imageURL.String()
+		// Complete podcast episode and image URLs
+		item.Enclosure.URL = publicURL(baseURL, "/files/"+item.Enclosure.URL)
+		item.Image.Href = publicURL(baseURL, item.Image.Href)
 
 		podcast.AddItem(item)
-	}
-
-	imageURL := &url.URL{
-		Scheme: baseURL.Scheme,
-		Opaque: baseURL.Opaque,
-		User:   baseURL.User,
-		Host:   baseURL.Host,
-		Path:   conf.Image,
 	}
 
 	// build feed
@@ -111,10 +86,24 @@ func (h *FeedHandler) GetFeed() (*podcasts.Feed, error) {
 		podcasts.Subtitle(conf.Subtitle),
 		podcasts.Summary(conf.Summary),
 		podcasts.Owner(conf.Owner.Name, conf.Owner.Email),
-		podcasts.Image(imageURL.String()),
+		podcasts.Image(publicURL(baseURL, conf.Image)),
 		setCategories(conf),
 		setExplicit(conf.Explicit),
 	)
+}
+
+// publicURL is the URL of a path on this server. The base URL can have a path
+// of its own, when a reverse proxy serves mypod under a prefix.
+func publicURL(baseURL *url.URL, urlPath string) string {
+	// Not baseURL.JoinPath, which expects an escaped path: these are file names.
+	u := &url.URL{
+		Scheme: baseURL.Scheme,
+		Opaque: baseURL.Opaque,
+		User:   baseURL.User,
+		Host:   baseURL.Host,
+		Path:   path.Join("/", baseURL.Path, urlPath),
+	}
+	return u.String()
 }
 
 func setCategories(conf Config) func(f *podcasts.Feed) error {
@@ -159,7 +148,7 @@ func (h *FeedHandler) ReadPodcastEpisodes(conf Config) ([]*podcasts.Item, error)
 			return nil
 		}
 
-		fileLocation, err := filepath.Rel(h.dir, filePath)
+		fileLocation, err := filepath.Rel(filepath.Join(h.dir, "files"), filePath)
 		if err != nil {
 			return err
 		}
@@ -172,7 +161,7 @@ func (h *FeedHandler) ReadPodcastEpisodes(conf Config) ([]*podcasts.Item, error)
 			Subtitle: "A subtitle for this episode",
 			Summary:  &podcasts.ItunesSummary{Value: "A summary for this episode"},
 			Enclosure: &podcasts.Enclosure{
-				URL:    filepath.Base(fileLocation),
+				URL:    filepath.ToSlash(fileLocation),
 				Length: strconv.FormatInt(info.Size(), 10),
 			},
 			Explicit: "no",
