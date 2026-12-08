@@ -291,10 +291,11 @@ func readDuration(filePath string) (time.Duration, error) {
 	if err != nil {
 		return 0, err
 	}
-	// ffprobe responds with the total number of seconds.
-	// itunes:duration should be in HH:MM:SS format, but since the library
-	// requires a time.Duration, the best we can do is list the duration in seconds.
-	// When the XML marshaling process occurs, we want to see the raw seconds value,
-	// so we thus return the highest precision value we can for Duration, namely ns.
-	return time.ParseDuration(strings.TrimSpace(buf.String()) + "ns")
+	return parseDuration(buf.String())
+}
+
+// parseDuration parses ffprobe's duration output: a number of seconds, such as
+// "27.193469\n". The podcasts library formats it as H:MM:SS in the feed.
+func parseDuration(output string) (time.Duration, error) {
+	return time.ParseDuration(strings.TrimSpace(output) + "s")
 }
