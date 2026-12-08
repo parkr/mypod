@@ -1,6 +1,11 @@
 package mypod
 
-import "testing"
+import (
+	"encoding/xml"
+	"testing"
+
+	"github.com/jbub/podcasts"
+)
 
 func TestEpisodeThumbnailPath(t *testing.T) {
 	testcases := []struct {
@@ -39,5 +44,31 @@ func TestEpisodeThumbnailPath(t *testing.T) {
 		if actual != testcase.expected {
 			t.Fatalf("fetched incorrect thumbnail path: expected %q, got: %q", testcase.expected, actual)
 		}
+	}
+}
+
+func TestParseDuration(t *testing.T) {
+	testcases := map[string]string{
+		"27.193469\n":   "0:27",
+		"754.000000\n":  "12:34",
+		"3723.500000\n": "1:02:03",
+	}
+	for output, expected := range testcases {
+		duration, err := parseDuration(output)
+		if err != nil {
+			t.Fatalf("unable to parse %q: %v", output, err)
+		}
+		// Check what ends up in the feed, not just the parsed value.
+		actual, err := xml.Marshal(podcasts.NewDuration(duration))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := "<Duration>" + expected + "</Duration>"; string(actual) != want {
+			t.Fatalf("incorrect duration for %q: expected %s, got: %s", output, want, actual)
+		}
+	}
+
+	if _, err := parseDuration("N/A\n"); err == nil {
+		t.Fatal("expected an error when ffprobe doesn't know the duration")
 	}
 }
