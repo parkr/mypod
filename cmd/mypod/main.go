@@ -62,7 +62,7 @@ func main() {
 	var binding string
 	flag.StringVar(&binding, "http", ":5312", "The IP/PORT to bind this server to.")
 	var debug bool
-	flag.BoolVar(&debug, "debug", os.Getenv("DEBUG") == "", "Whether to print debugging messages.")
+	flag.BoolVar(&debug, "debug", os.Getenv("DEBUG") != "", "Whether to print debugging messages.")
 	var storage string
 	flag.StringVar(&storage, "storage", "/storage", "Where to store and serve the files")
 	flag.Parse()
