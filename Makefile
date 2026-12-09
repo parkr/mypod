@@ -17,7 +17,15 @@ docker-buildx-create: docker-buildx-info
 	docker buildx create --platform linux/amd64,linux/arm64 --use
 
 docker-build: docker-buildx-info
-	docker buildx build -t $(DOCKER_IMAGE) --platform linux/arm64,linux/amd64 .
+	@attempt=1; \
+	while [ $$attempt -le 3 ]; do \
+		docker buildx build -t $(DOCKER_IMAGE) --platform linux/arm64,linux/amd64 . && exit 0; \
+		status=$$?; \
+		if [ $$attempt -eq 3 ]; then exit $$status; fi; \
+		echo "Docker build failed (attempt $$attempt/3); retrying in 15s..."; \
+		sleep 15; \
+		attempt=$$((attempt + 1)); \
+	done
 
 docker-release: docker-build
 	docker buildx build -t $(DOCKER_IMAGE) --platform linux/arm64,linux/amd64 --push .
