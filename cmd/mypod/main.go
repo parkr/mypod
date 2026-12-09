@@ -23,6 +23,18 @@ func getMailgunService() radar.MailgunService {
 	return radar.NewMailgunService(mg, os.Getenv("MG_FROM_EMAIL"))
 }
 
+// newEmailHandler returns a handler that passes each emailed URL to storage.
+func newEmailHandler(storage radar.RadarItemsStorageService, mg radar.MailgunService, allowedSenders []string, debug bool) radar.EmailHandler {
+	// radar sends on this channel after each save, to refresh its daily issue.
+	// mypod has no use for that, but the send blocks the queue until it's read.
+	created := make(chan bool)
+	go func() {
+		for range created {
+		}
+	}()
+	return radar.NewEmailHandler(storage, mg, allowedSenders, debug, created)
+}
+
 func readAdditionalYtdlArgs(storage string) []string {
 	ytdlArgsFile := storage + "/yt-dl-args.json"
 	if _, err := os.Stat(ytdlArgsFile); os.IsNotExist(err) {
@@ -58,13 +70,11 @@ func main() {
 	mux := http.NewServeMux()
 	downloadService := mypod.NewDownloadService(storage, readAdditionalYtdlArgs(storage))
 
-	radarGeneratedChan := make(chan bool)
-	emailHandler := radar.NewEmailHandler(
+	emailHandler := newEmailHandler(
 		downloadService,
 		getMailgunService(),
 		strings.Split(os.Getenv("MYPOD_ALLOWED_SENDERS"), ","), // Allowed senders (email addresses)
-		debug,              // Whether in debug mode
-		radarGeneratedChan, // Channel to signal when to generate a new radar issue, not used.
+		debug, // Whether in debug mode
 	)
 	mux.Handle("/emails", emailHandler)
 	mux.Handle("/email", emailHandler)
