@@ -2,6 +2,7 @@ package mypod
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"io/ioutil"
@@ -23,14 +24,16 @@ import (
 
 func NewFeedHandler(dir string, logger *grohl.Context) http.Handler {
 	return &FeedHandler{
-		dir:    dir,
-		logger: logger,
+		dir:       dir,
+		logger:    logger,
+		durations: newDurationCache(),
 	}
 }
 
 type FeedHandler struct {
-	dir    string
-	logger *grohl.Context
+	dir       string
+	logger    *grohl.Context
+	durations *durationCache
 }
 
 func (h *FeedHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -203,7 +206,7 @@ func (h *FeedHandler) ReadPodcastEpisodes(conf Config) ([]*podcasts.Item, error)
 			}
 		}
 
-		if duration, err := readDuration(filePath); err == nil {
+		if duration, err := h.durations.get(filePath, info); err == nil {
 			item.Duration = podcasts.NewDuration(duration)
 		}
 
@@ -285,9 +288,9 @@ func readMetadata(filePath string) (tag.Metadata, error) {
 	return tag.ReadFrom(f)
 }
 
-func readDuration(filePath string) (time.Duration, error) {
+func readDuration(ctx context.Context, filePath string) (time.Duration, error) {
 	var buf bytes.Buffer
-	cmd := exec.Command("ffprobe", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", "-i", filePath)
+	cmd := exec.CommandContext(ctx, "ffprobe", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", "-i", filePath)
 	cmd.Stdout = &buf
 	cmd.Stderr = nil
 	err := cmd.Run()
