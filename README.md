@@ -43,6 +43,12 @@ project. If you have custom MIME types on your server, mount them as a read-only
 For example, the nginx `mime.types` file is an nginx directive and not a strict MIME types file
 so the Go MIME parsing will fail to read this properly.
 
+### Verifying emails
+
+Set `MG_WEBHOOK_SIGNING_KEY` to your Mailgun account's HTTP webhook signing key to
+reject requests to `/emails` that Mailgun didn't sign. Without it, anyone who can
+reach the server and knows an allowed sender's address can add episodes.
+
 ## Download Customization
 
 ### Cookies

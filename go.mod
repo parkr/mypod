@@ -7,7 +7,7 @@ require (
 	github.com/gabriel-vasile/mimetype v1.4.16
 	github.com/jbub/podcasts v0.2.0
 	github.com/mailgun/mailgun-go/v4 v4.23.0
-	github.com/parkr/radar v1.9.0
+	github.com/parkr/radar v1.10.0
 	github.com/technoweenie/grohl v0.0.0-20160607152413-338e595539f9
 )
 
@@ -29,5 +29,5 @@ require (
 	golang.org/x/crypto v0.52.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sys v0.45.0 // indirect
-	mvdan.cc/xurls/v2 v2.6.0 // indirect
+	mvdan.cc/xurls/v2 v2.7.0 // indirect
 )

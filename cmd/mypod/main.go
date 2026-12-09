@@ -27,7 +27,8 @@ func getMailgunService() radar.MailgunService {
 }
 
 // newEmailHandler returns a handler that passes each emailed URL to storage.
-func newEmailHandler(storage radar.RadarItemsStorageService, mg radar.MailgunService, allowedSenders []string, debug bool) radar.EmailHandler {
+// With a signingKey, it rejects requests Mailgun didn't sign.
+func newEmailHandler(storage radar.RadarItemsStorageService, mg radar.MailgunService, allowedSenders []string, debug bool, signingKey string) radar.EmailHandler {
 	// radar sends on this channel after each save, to refresh its daily issue.
 	// mypod has no use for that, but the send blocks the queue until it's read.
 	created := make(chan bool)
@@ -35,7 +36,9 @@ func newEmailHandler(storage radar.RadarItemsStorageService, mg radar.MailgunSer
 		for range created {
 		}
 	}()
-	return radar.NewEmailHandler(storage, mg, allowedSenders, debug, created)
+	h := radar.NewEmailHandler(storage, mg, allowedSenders, debug, created)
+	h.WebhookSigningKey = signingKey
+	return h
 }
 
 func readAdditionalYtdlArgs(storage string) []string {
@@ -78,7 +81,11 @@ func main() {
 		getMailgunService(),
 		strings.Split(os.Getenv("MYPOD_ALLOWED_SENDERS"), ","), // Allowed senders (email addresses)
 		debug, // Whether in debug mode
+		os.Getenv("MG_WEBHOOK_SIGNING_KEY"),
 	)
+	if emailHandler.WebhookSigningKey == "" {
+		radar.Println("MG_WEBHOOK_SIGNING_KEY is not set: accepting emails without checking that they come from Mailgun")
+	}
 	mux.Handle("/emails", emailHandler)
 	mux.Handle("/email", emailHandler)
 

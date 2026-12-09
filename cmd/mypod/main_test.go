@@ -34,7 +34,7 @@ func postEmail(h http.Handler, form url.Values) int {
 func expectDownloads(t *testing.T, mg radar.MailgunService, urls ...string) {
 	t.Helper()
 	storage := make(fakeStorage, len(urls))
-	h := newEmailHandler(storage, mg, []string{"me@example.com"}, false)
+	h := newEmailHandler(storage, mg, []string{"me@example.com"}, false, "")
 	go h.Start()
 	for _, u := range urls {
 		code := postEmail(h, url.Values{"From": {"me@example.com"}, "body-plain": {u}})
@@ -81,4 +81,13 @@ func TestGetMailgunService_MissingCredentials(t *testing.T) {
 	t.Setenv("MG_DOMAIN", "")
 	// The reply to the first URL is sent before the second is downloaded.
 	expectDownloads(t, getMailgunService(), "https://example.com/1", "https://example.com/2")
+}
+
+func TestEmailHandler_WebhookSigningKey(t *testing.T) {
+	h := newEmailHandler(make(fakeStorage, 1), radar.NewMailgunService(nil, ""), []string{"me@example.com"}, false, "key")
+	// radar checks the signature itself; this only checks mypod passes the key on.
+	code := postEmail(h, url.Values{"From": {"me@example.com"}, "body-plain": {"https://example.com/1"}})
+	if code != http.StatusUnauthorized {
+		t.Fatalf("expected an unsigned email to get status 401, got %d", code)
+	}
 }
