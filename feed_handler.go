@@ -131,13 +131,16 @@ func setCategories(conf Config) func(f *podcasts.Feed) error {
 
 func setExplicit(explicit bool) func(f *podcasts.Feed) error {
 	return func(f *podcasts.Feed) error {
-		if explicit {
-			f.Channel.Explicit = podcasts.ValueYes
-		} else {
-			f.Channel.Explicit = "no"
-		}
+		f.Channel.Explicit = explicitValue(explicit)
 		return nil
 	}
+}
+
+func explicitValue(explicit bool) string {
+	if explicit {
+		return podcasts.ValueYes
+	}
+	return "no"
 }
 
 func (h *FeedHandler) ReadPodcastEpisodes(conf Config) ([]*podcasts.Item, error) {
@@ -175,7 +178,7 @@ func (h *FeedHandler) ReadPodcastEpisodes(conf Config) ([]*podcasts.Item, error)
 				URL:    filepath.Base(fileLocation),
 				Length: strconv.FormatInt(info.Size(), 10),
 			},
-			Explicit: "no",
+			Explicit: explicitValue(conf.Explicit),
 		}
 
 		if thumbnailPath := episodeThumbnailPath(imagePaths, filePath); thumbnailPath != "" {
