@@ -1,10 +1,16 @@
 package mypod
 
 import (
+	"encoding/json"
 	"encoding/xml"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jbub/podcasts"
+	"github.com/technoweenie/grohl"
 )
 
 func TestEpisodeThumbnailPath(t *testing.T) {
@@ -97,5 +103,52 @@ func TestParseDuration(t *testing.T) {
 
 	if _, err := parseDuration("N/A\n"); err == nil {
 		t.Fatal("expected an error when ffprobe doesn't know the duration")
+	}
+}
+
+// getFeed returns the feed for a podcast with the given config and files.
+func getFeed(t *testing.T, conf Config, files ...string) string {
+	t.Helper()
+	storage := t.TempDir()
+	configJSON, err := json.Marshal(conf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	contents := map[string][]byte{"podcast.json": configJSON}
+	for _, file := range files {
+		contents[file] = []byte("content")
+	}
+	for file, content := range contents {
+		file = filepath.Join(storage, file)
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, content, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	w := httptest.NewRecorder()
+	NewFeedHandler(storage, grohl.CurrentContext).ServeHTTP(w, httptest.NewRequest("GET", "/feed.xml", nil))
+	if w.Code != 200 {
+		t.Fatalf("expected status 200, got %d: %s", w.Code, w.Body)
+	}
+	return w.Body.String()
+}
+
+func TestFeedURLs(t *testing.T) {
+	for _, baseURL := range []string{"https://example.com", "https://example.com/mypod"} {
+		feed := getFeed(t, Config{BaseURL: baseURL, Image: "/podcast.jpg"},
+			"files/100% real?.m4a", "files/show/ep.m4a", "images/ep.jpg")
+		for _, expected := range []string{
+			`<enclosure url="` + baseURL + `/files/100%25%20real%3F.m4a"`,
+			`<enclosure url="` + baseURL + `/files/show/ep.m4a"`,
+			`<itunes:image href="` + baseURL + `/images/ep.jpg"`,
+			`<itunes:image href="` + baseURL + `/podcast.jpg"`,
+		} {
+			if !strings.Contains(feed, expected) {
+				t.Errorf("expected the feed to contain %s, got: %s", expected, feed)
+			}
+		}
 	}
 }
