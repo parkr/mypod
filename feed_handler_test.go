@@ -38,6 +38,33 @@ func TestEpisodeThumbnailPath(t *testing.T) {
 			episodePath: "A Very - indeed very - Complicated Episode (Name)-bmSAYlu0NcY.m4a",
 			expected:    "/images/A Very - indeed very - Complicated Episode (Name).webp",
 		},
+		{
+			// Another episode of the same show isn't a match.
+			thumbnails:  []string{"My Show - Ep 1 [bmSAYlu0NcY].jpg", "My Show - Ep 50.jpg"},
+			episodePath: "My Show - Ep 5 [dQw4w9WgXcQ].m4a",
+			expected:    "",
+		},
+		{
+			thumbnails:  []string{"My Show - Ep 50.jpg"},
+			episodePath: "My Show - Ep 5.m4a",
+			expected:    "",
+		},
+		{
+			// Nor is the same title with a different video ID.
+			thumbnails:  []string{"My Show [bmSAYlu0NcY].jpg"},
+			episodePath: "My Show [dQw4w9WgXcQ].m4a",
+			expected:    "",
+		},
+		{
+			thumbnails:  []string{"My Show [dQw4w9WgXcQ].description", "My Show.jpg", "My Show [dQw4w9WgXcQ].webp"},
+			episodePath: "My Show [dQw4w9WgXcQ].m4a",
+			expected:    "/images/My Show [dQw4w9WgXcQ].webp",
+		},
+		{
+			thumbnails:  []string{"My Show [dQw4w9WgXcQ].webp"},
+			episodePath: "My Show.m4a",
+			expected:    "/images/My Show [dQw4w9WgXcQ].webp",
+		},
 	}
 	for _, testcase := range testcases {
 		actual := episodeThumbnailPath(testcase.thumbnails, testcase.episodePath)
