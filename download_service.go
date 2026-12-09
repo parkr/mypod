@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"github.com/parkr/radar"
@@ -39,15 +40,28 @@ func (ds DownloadService) Create(ctx context.Context, m radar.RadarItem) error {
 	}
 	defer os.RemoveAll(tmpDir) // clean up
 
+	// Where the episode is copied before it appears in the feed: in storage, so
+	// that publishing it is a rename. One per download, so they can't collide.
+	ds.removeStaleStagingDirs()
+	stagingDir, err := os.MkdirTemp(ds.storageDir, stagingPrefix)
+	if err != nil {
+		return err
+	}
+	defer removeStagingDir(stagingDir)
+
 	// Gonna be really naughty and ignore the context... downloads take a long time.
 	// Download URL into storage service and convert to M4A.
-	dlCtx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	dlCtx, cancel := context.WithTimeout(context.Background(), downloadTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(dlCtx,
 		"yt-dlp",
-		ds.getCommandArgs(m.URL)...,
+		ds.getCommandArgs(m.URL, stagingDir)...,
 	)
 	cmd.Dir = tmpDir
+	// On timeout, stop the commands yt-dlp runs too, so none of them is still
+	// writing to the staging dir once it's removed.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.Stderr = os.Stderr
 	cmd.Stdout = os.Stdout
 	grohl.Log(grohl.Data{
@@ -107,7 +121,49 @@ func (ds DownloadService) Create(ctx context.Context, m radar.RadarItem) error {
 func (ds DownloadService) Shutdown(ctx context.Context) {
 }
 
-func (ds DownloadService) getCommandArgs(urlToDownload string) []string {
+const (
+	// downloadTimeout is how long one download may take.
+	downloadTimeout = 30 * time.Minute
+
+	// stagingPrefix starts the name of each download's staging dir in storage.
+	stagingPrefix = ".incoming-"
+
+	// staleStagingAge is when a staging dir is assumed to be left over from a
+	// crash: twice as long as any download can run.
+	staleStagingAge = 2 * downloadTimeout
+)
+
+// removeStaleStagingDirs removes staging dirs that a crash or a failed cleanup
+// left behind, with whatever partial files are in them.
+func (ds DownloadService) removeStaleStagingDirs() {
+	paths, _ := filepath.Glob(filepath.Join(ds.storageDir, stagingPrefix+"*"))
+	for _, path := range paths {
+		if info, err := os.Lstat(path); err == nil && time.Since(info.ModTime()) > staleStagingAge {
+			removeStagingDir(path)
+		}
+	}
+}
+
+func removeStagingDir(path string) {
+	if err := os.RemoveAll(path); err != nil {
+		grohl.Log(grohl.Data{
+			"msg":   "removing staging dir",
+			"dir":   path,
+			"error": err.Error(),
+		})
+	}
+}
+
+// publishCommand is the shell command that moves a finished episode into
+// files/. Storage is often another filesystem, where mv is a slow copy, so it
+// copies to stagingDir first. The second mv is then an instant rename, and
+// the feed never lists a partial file.
+func (ds DownloadService) publishCommand(stagingDir string) string {
+	return fmt.Sprintf("touch {} && mv {} %q && mv %q/* %q",
+		stagingDir, stagingDir, filepath.Join(ds.storageDir, "files"))
+}
+
+func (ds DownloadService) getCommandArgs(urlToDownload, stagingDir string) []string {
 	args := []string{
 		"--cookies", filepath.Join(ds.storageDir, "yt-dl-cookies.txt"),
 		"--abort-on-error",      // tell me if something went wrong
@@ -118,7 +174,7 @@ func (ds DownloadService) getCommandArgs(urlToDownload string) []string {
 		"--embed-thumbnail", // add the thumbnail as cover art
 		"--write-thumbnail", // write thumbnail to file as well
 		"--embed-chapters",  // embed chapters into the output file
-		"--exec", fmt.Sprintf("touch {} && mv {} %q", filepath.Join(ds.storageDir, "files")),
+		"--exec", ds.publishCommand(stagingDir),
 	}
 	args = append(args, ds.additionalYtdlArgs...)
 	args = append(args, urlToDownload)
