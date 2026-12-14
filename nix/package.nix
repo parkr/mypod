@@ -26,7 +26,7 @@ buildGoModule {
   };
 
   # Update with script/update-vendor-hash after changing go.mod / go.sum.
-  vendorHash = "sha256-wRYHFr5eh7dUp6gwNNSm4GAEd4JkCpCqooSkf+qZ/5s=";
+  vendorHash = "sha256-RLBp78tLZbPChWzL8VuMRLLX/opJHXneA5NC1bPLovE=";
 
   # The Docker image is built static; so is this.
   env.CGO_ENABLED = "0";
