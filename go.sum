@@ -43,8 +43,8 @@ github.com/modern-go/reflect2 v1.0.2 h1:xBagoLtFs94CBntxluKeaWgTMpvLxC4ur3nMaC9G
 github.com/modern-go/reflect2 v1.0.2/go.mod h1:yWuevngMOJpCy52FWWMvUC8ws7m/LJsjYzDa0/r8luk=
 github.com/parkr/changelog v1.5.0 h1:0alBbyDk+O2FDCUmTzvKtJwOg0dG2Z4/VulZGPsPmIE=
 github.com/parkr/changelog v1.5.0/go.mod h1:DtTvJQGUI8rHdsg1A8q+xwF8Uv6GV6pE4hXsUVpg3VA=
-github.com/parkr/radar v1.10.0 h1:Q/5aQgeOif8YAukU2+/Hd7y/lwd1cS4m3m7eDpkP8+k=
-github.com/parkr/radar v1.10.0/go.mod h1:9qGBsgVWImwcl6hZr81Vfnmj/QUmtH2b1t/EMXe66kM=
+github.com/parkr/radar v1.10.1 h1:4c02H8r2PhpCttzSy+oQkkBJsz3ABE6XlixJjrY7giM=
+github.com/parkr/radar v1.10.1/go.mod h1:9qGBsgVWImwcl6hZr81Vfnmj/QUmtH2b1t/EMXe66kM=
 github.com/pkg/errors v0.9.1 h1:FEBLx1zS214owpjy7qsBeixbURkuhQAwrK5UwLGTwt4=
 github.com/pkg/errors v0.9.1/go.mod h1:bwawxfHBFNV+L2hUp1rHADufV3IMtnDRdf1r5NINEl0=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
